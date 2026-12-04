@@ -1,8 +1,22 @@
-# Monitor de proximitate cu STM32 și CAN
+# Sistem distribuit pentru monitorizarea și avertizarea în timp real a obstacolelor utilizând STM32, FreeRTOS și CAN
 
-Două plăci Blue Pill cu **STM32F103C8T6** măsoară și afișează distanța până la un obstacol. Prima citește senzorul ultrasonic HC-SR04; a doua afișează datele pe un OLED SSD1306 și comandă avertizorul sonor. Plăcile comunică prin CAN la 500 kbit/s.
+Proiectul urmărește realizarea unui sistem distribuit pentru monitorizarea și avertizarea în timp real a unui obstacol. Sistemul utilizează două plăci de dezvoltare **Blue Pill**, fiecare cu microcontrolerul **STM32F103C8T6**, care rulează **FreeRTOS**. Primul nod realizează achiziția și prelucrarea datelor de la un senzor ultrasonic, iar al doilea monitorizează datele transmise și comandă elementele de avertizare. Comunicarea dintre cele două noduri se realizează prin protocolul **CAN**. Aplicația utilizează task-uri independente pentru procesarea în timp real și comunicație, sincronizate prin cozi de mesaje și semafoare. Sunt urmărite timpul de execuție, timpul de răspuns și latența comunicației dintre noduri.
 
-![Randare a carcasei monitorului de proximitate](04_Randari/01_Perspectiva.png)
+## Randări
+
+| Perspectivă | Față |
+|:---:|:---:|
+| ![Carcasa în perspectivă](04_Randari/01_Perspectiva.png) | ![Carcasa văzută din față](04_Randari/02_Fata.png) |
+| **Senzor ultrasonic** | **Acces la interior** |
+| ![Carcasa dinspre senzorul ultrasonic](04_Randari/03_Dinspre_sonar.png) | ![Acces la interiorul carcasei](04_Randari/04_Acces_interior.png) |
+| **Cablaj** | **Comenzi** |
+| ![Cablajul din interior](04_Randari/05_Cablaj.png) | ![Comenzile monitorului](04_Randari/06_Comenzi.png) |
+| **Picioare** | **Capac interior** |
+| ![Picioarele carcasei](04_Randari/07_Picioare.png) | ![Capacul interior](04_Randari/08_Capac_interior.png) |
+| **Comenzi, vedere interioară** | **Alimentare USB-C** |
+| ![Comenzile văzute din interior](04_Randari/09_Comenzi_interior.png) | ![Alimentarea USB-C](04_Randari/10_Alimentare_USB_C.png) |
+
+<p align="center"><b>Port USB-C</b><br><img src="04_Randari/11_Port_USB_C.png" alt="Portul USB-C al carcasei" width="50%"></p>
 
 ## Fișiere
 
