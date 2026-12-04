@@ -18,6 +18,14 @@ Proiectul urmărește realizarea unui sistem distribuit pentru monitorizarea și
 
 <p align="center"><b>Port USB-C</b><br><img src="04_Randari/11_Port_USB_C.png" alt="Portul USB-C al carcasei" width="50%"></p>
 
+## Produsul realizat
+
+| Vedere dinspre senzor | Panoul operatorului |
+|:---:|:---:|
+| ![Produsul văzut dinspre senzorul ultrasonic](06_Fotografii/13_Senzor_vedere_oblica.jpg) | ![Panoul operatorului, cu afișajul OLED](06_Fotografii/14_OLED_vedere_oblica.jpg) |
+| **Suportul plăcilor** | **Placa de prototipare** |
+| ![Plăcile și suporturile din interior](06_Fotografii/09_Suport_placi.jpg) | ![Placa de prototipare și cablajul](06_Fotografii/20_Placa_prototipare.jpg) |
+
 ## Fișiere
 
 - [Imprimare 3D](01_Imprimare) și [probe de montaj](02_Probe_montaj)
