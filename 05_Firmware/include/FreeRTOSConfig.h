@@ -26,3 +26,13 @@ void board_panic(uint32_t code);
 #define INCLUDE_xTaskGetSchedulerState 1
 #define vPortSVCHandler SVC_Handler
 #define xPortPendSVHandler PendSV_Handler
+#define INCLUDE_xTaskGetCurrentTaskHandle 1
+#define INCLUDE_uxTaskGetStackHighWaterMark 1
+#define INCLUDE_xTaskGetIdleTaskHandle 1
+#define configUSE_TRACE_FACILITY 1
+#define configGENERATE_RUN_TIME_STATS 1
+#define configRUN_TIME_COUNTER_TYPE uint64_t
+void runtime_init(void);
+uint64_t runtime_ticks(void);
+#define portCONFIGURE_TIMER_FOR_RUN_TIME_STATS() runtime_init()
+#define portGET_RUN_TIME_COUNTER_VALUE() runtime_ticks()

@@ -4,9 +4,6 @@
 #include "task.h"
 
 volatile uint32_t board_fault;
-#if !NODE_SENSOR
-static UART_HandleTypeDef uart;
-#endif
 
 static void configure(GPIO_TypeDef *port, uint32_t pins, uint32_t mode, uint32_t pull)
 {
@@ -27,9 +24,10 @@ void board_panic(uint32_t code)
     board_fault = code;
     __HAL_RCC_GPIOB_CLK_ENABLE();
     __HAL_RCC_GPIOC_CLK_ENABLE();
-    configure(GPIOB, LED_NEAR_PIN | LED_STOP_PIN | BUZZER_PIN, GPIO_MODE_OUTPUT_PP, GPIO_NOPULL);
-    GPIOB->BRR = BUZZER_PIN;
-    GPIOB->BSRR = LED_NEAR_PIN | LED_STOP_PIN;
+#if !NODE_SENSOR && BUZZER_ENABLED
+    board_alarm(false);
+    configure(GPIOB, BUZZER_PIN, GPIO_MODE_OUTPUT_PP, GPIO_NOPULL);
+#endif
     configure(GPIOC, STATUS_LED_PIN, GPIO_MODE_OUTPUT_PP, GPIO_NOPULL);
     for (;;) {
         for (uint32_t i = 0; i < code; ++i) {
@@ -66,8 +64,22 @@ static void configure_clock(void)
 }
 void board_init(void)
 {
+#ifdef APP_VECTOR
+    SCB->VTOR = APP_VECTOR;
+#else
+    SCB->VTOR = FLASH_BASE;
+#endif
+    __DSB();
+    __ISB();
+    __HAL_RCC_USB_CLK_ENABLE();
+    __HAL_RCC_USB_FORCE_RESET();
+    __HAL_RCC_USB_RELEASE_RESET();
+    __HAL_RCC_USB_CLK_DISABLE();
     HAL_Init();
     configure_clock();
+    CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
+    DWT->CYCCNT = 0;
+    DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
     __HAL_RCC_AFIO_CLK_ENABLE();
     __HAL_RCC_GPIOA_CLK_ENABLE();
     __HAL_RCC_GPIOB_CLK_ENABLE();
@@ -76,45 +88,23 @@ void board_init(void)
     GPIOC->BSRR = STATUS_LED_PIN;
     configure(GPIOC, STATUS_LED_PIN, GPIO_MODE_OUTPUT_PP, GPIO_NOPULL);
 #if NODE_SENSOR
-    GPIOB->BRR = LED_NEAR_PIN | LED_STOP_PIN | BUZZER_PIN;
-    configure(GPIOB, LED_NEAR_PIN | LED_STOP_PIN | BUZZER_PIN, GPIO_MODE_OUTPUT_PP, GPIO_NOPULL);
     GPIOA->BRR = SONAR_TRIG_PIN;
     configure(GPIOA, SONAR_TRIG_PIN, GPIO_MODE_OUTPUT_PP, GPIO_NOPULL);
-    configure(GPIOA, SONAR_ECHO_PIN, GPIO_MODE_INPUT, GPIO_PULLDOWN);
+    configure(GPIOA, SONAR_ECHO_PIN, GPIO_MODE_INPUT, GPIO_NOPULL);
 #else
-    __HAL_RCC_USART1_CLK_ENABLE();
-    configure(GPIOA, UART_TX_PIN, GPIO_MODE_AF_PP, GPIO_NOPULL);
-    configure(GPIOA, UART_RX_PIN, GPIO_MODE_INPUT, GPIO_PULLUP);
-    uart.Instance = USART1;
-    uart.Init.BaudRate = 115200;
-    uart.Init.WordLength = UART_WORDLENGTH_8B;
-    uart.Init.StopBits = UART_STOPBITS_1;
-    uart.Init.Parity = UART_PARITY_NONE;
-    uart.Init.Mode = UART_MODE_TX_RX;
-    uart.Init.HwFlowCtl = UART_HWCONTROL_NONE;
-    uart.Init.OverSampling = UART_OVERSAMPLING_16;
-    if (HAL_UART_Init(&uart) != HAL_OK)
-        board_panic(FAULT_UART);
+    configure(GPIOB, GPIO_PIN_12, GPIO_MODE_INPUT, GPIO_PULLUP);
+#if BUZZER_ENABLED
+    board_alarm(false);
+    configure(GPIOB, BUZZER_PIN, GPIO_MODE_OUTPUT_PP, GPIO_NOPULL);
+#endif
 #endif
 }
-void board_alarm(uint8_t status)
+void board_alarm(bool on)
 {
-#if NODE_SENSOR
-    HAL_GPIO_WritePin(GPIOB, LED_NEAR_PIN, status == RANGE_NEAR || status == RANGE_FAULT ? GPIO_PIN_SET : GPIO_PIN_RESET);
-    HAL_GPIO_WritePin(GPIOB, LED_STOP_PIN, status == RANGE_STOP || status == RANGE_FAULT ? GPIO_PIN_SET : GPIO_PIN_RESET);
-    HAL_GPIO_WritePin(GPIOB, BUZZER_PIN, status == RANGE_STOP ? GPIO_PIN_SET : GPIO_PIN_RESET);
+#if !NODE_SENSOR && BUZZER_ENABLED
+    HAL_GPIO_WritePin(GPIOB, BUZZER_PIN, on == BUZZER_ACTIVE_HIGH ? GPIO_PIN_SET : GPIO_PIN_RESET);
 #else
-    (void)status;
-#endif
-}
-void board_uart_write(const char *text, size_t length)
-{
-#if !NODE_SENSOR
-    if (HAL_UART_Transmit(&uart, (uint8_t *)text, (uint16_t)length, 30) != HAL_OK)
-        board_panic(FAULT_UART);
-#else
-    (void)text;
-    (void)length;
+    (void)on;
 #endif
 }
 void xPortSysTickHandler(void);
@@ -132,3 +122,23 @@ void vApplicationStackOverflowHook(TaskHandle_t task, char *name)
     board_panic(FAULT_STACK);
 }
 void HardFault_Handler(void) { board_panic(FAULT_ASSERT); }
+
+static uint32_t previous_cycles;
+static uint64_t total_cycles;
+void runtime_init(void)
+{
+    previous_cycles = DWT->CYCCNT;
+    total_cycles = 0;
+}
+uint64_t runtime_ticks(void)
+{
+    /* Protejez actualizarea acumulatorului pe 64 de biți. */
+    uint32_t mask = __get_PRIMASK();
+    __disable_irq();
+    uint32_t now = DWT->CYCCNT;
+    total_cycles += (uint32_t)(now - previous_cycles);
+    previous_cycles = now;
+    uint64_t ticks = total_cycles >> 6;
+    __set_PRIMASK(mask);
+    return ticks;
+}
